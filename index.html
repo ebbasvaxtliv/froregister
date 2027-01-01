@@ -42,6 +42,32 @@
     .add-form input, .add-form select {
       width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 0.95rem;
     }
+
+    /* Dropdown med kryssrutor */
+    .month-dropdown { position: relative; width: 100%; }
+    .dropdown-btn {
+      width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 8px;
+      background: #ffffff; text-align: left; font-size: 0.95rem; cursor: pointer;
+      display: flex; justify-content: space-between; align-items: center; color: var(--text);
+    }
+    .dropdown-btn.filter-style {
+      border: 2px solid var(--border); border-radius: 10px; padding: 10px 16px;
+      font-weight: 600; width: auto; min-width: 200px;
+    }
+    .dropdown-menu {
+      display: none; position: absolute; top: calc(100% + 4px); left: 0;
+      width: 100%; min-width: 220px; max-height: 240px; overflow-y: auto;
+      background: #ffffff; border: 1px solid var(--border); border-radius: 8px;
+      box-shadow: 0 6px 16px rgba(0,0,0,0.12); z-index: 100; padding: 6px;
+    }
+    .dropdown-menu.show { display: block; }
+    .dropdown-menu label {
+      display: flex; align-items: center; gap: 10px; padding: 8px 10px;
+      cursor: pointer; border-radius: 6px; font-size: 0.92rem; margin: 0;
+    }
+    .dropdown-menu label:hover { background: var(--bg); }
+    .dropdown-menu input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--primary); cursor: pointer; margin: 0; }
+
     .submit-btn {
       margin-top: 14px; width: 100%; padding: 12px; background: var(--primary);
       color: white; border: none; border-radius: 8px; font-size: 1rem; font-weight: 600; cursor: pointer;
@@ -55,6 +81,7 @@
     }
     input[type="search"]:focus { border-color: var(--primary); }
 
+    .filter-row { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
     .filters { display: flex; gap: 8px; flex-wrap: wrap; }
     .filters button {
       padding: 10px 18px; border: none; border-radius: 20px; font-size: 0.95rem;
@@ -103,7 +130,16 @@
       </select>
       <input type="text" id="inNamn" placeholder="Sortnamn (t.ex. Tomat 'Sungold')" required>
       <input type="text" id="inKategori" placeholder="Kategori / Färg">
-      <input type="text" id="inSatid" placeholder="Såtid / Väckning">
+      
+      <!-- Dropdown med kryssrutor för såtid i formuläret -->
+      <div class="month-dropdown" id="formMonthDropdown">
+        <button type="button" class="dropdown-btn" id="formMonthBtn">
+          <span id="formMonthLabel">Såtid / Månader...</span>
+          <span>&#9662;</span>
+        </button>
+        <div class="dropdown-menu" id="formMonthMenu"></div>
+      </div>
+
       <input type="text" id="inHojd" placeholder="Höjd och läge">
       <input type="text" id="inAr" placeholder="År (t.ex. 2027)">
       <input type="text" id="inStatus" placeholder="Status (t.ex. Kvar / 3 knölar)">
@@ -113,11 +149,22 @@
   </form>
 
   <div class="controls">
-    <input type="search" id="searchInput" placeholder="Sök på namn, kategori, såtid eller anteckning...">
-    <div class="filters">
-      <button type="button" class="active" data-filter="alla">Alla</button>
-      <button type="button" data-filter="frö">Fröer</button>
-      <button type="button" data-filter="dahlia">Dahlior</button>
+    <input type="search" id="searchInput" placeholder="Sök på namn, kategori eller anteckning...">
+    <div class="filter-row">
+      <div class="filters">
+        <button type="button" class="active" data-filter="alla">Alla</button>
+        <button type="button" data-filter="frö">Fröer</button>
+        <button type="button" data-filter="dahlia">Dahlior</button>
+      </div>
+
+      <!-- Dropdown med kryssrutor för att filtrera på månad -->
+      <div class="month-dropdown" id="filterMonthDropdown" style="width: auto;">
+        <button type="button" class="dropdown-btn filter-style" id="filterMonthBtn">
+          <span id="filterMonthLabel">📅 Filtrera månader</span>
+          <span style="margin-left: 8px;">&#9662;</span>
+        </button>
+        <div class="dropdown-menu" id="filterMonthMenu"></div>
+      </div>
     </div>
   </div>
 
@@ -133,8 +180,85 @@
   const CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vRg4UL6EcIacbshNFWKqT_3xkKp_iOxL60JxKaWx_BkG7D7PkrvPI09La7VzYrBuh1Kx2pxTOQ4RmTs/pub?gid=0&single=true&output=csv';
   const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwSKT6GfHLV2LI4e_S-GU6uMoj1KB00HySkXsanaFs1muqYPbvyHPpMbnpx8DIKXiq8/exec';
 
+  const MONTHS = ['Januari', 'Februari', 'Mars', 'April', 'Maj', 'Juni', 'Juli', 'Augusti', 'September', 'Oktober', 'November', 'December'];
+
   let allItems = [];
   let currentFilter = 'alla';
+  let selectedFilterMonths = [];
+
+  // Skapa kryssrutor i båda dropdown-menyerna
+  function initMonthDropdowns() {
+    const formMenu = document.getElementById('formMonthMenu');
+    const filterMenu = document.getElementById('filterMonthMenu');
+
+    MONTHS.forEach(function(month) {
+      // Formulärets kryssrutor
+      const lbl1 = document.createElement('label');
+      lbl1.innerHTML = '<input type="checkbox" value="' + month + '"> ' + month;
+      lbl1.querySelector('input').addEventListener('change', updateFormMonthLabel);
+      formMenu.appendChild(lbl1);
+
+      // Filtrets kryssrutor
+      const lbl2 = document.createElement('label');
+      lbl2.innerHTML = '<input type="checkbox" value="' + month + '"> ' + month;
+      lbl2.querySelector('input').addEventListener('change', updateFilterMonths);
+      filterMenu.appendChild(lbl2);
+    });
+
+    // Öppna/stäng menyer vid klick
+    document.getElementById('formMonthBtn').addEventListener('click', function(e) {
+      e.stopPropagation();
+      filterMenu.classList.remove('show');
+      formMenu.classList.toggle('show');
+    });
+
+    document.getElementById('filterMonthBtn').addEventListener('click', function(e) {
+      e.stopPropagation();
+      formMenu.classList.remove('show');
+      filterMenu.classList.toggle('show');
+    });
+
+    // Förhindra att menyn stängs när man bockar i rutor
+    formMenu.addEventListener('click', function(e) { e.stopPropagation(); });
+    filterMenu.addEventListener('click', function(e) { e.stopPropagation(); });
+
+    // Stäng menyer vid klick utanför
+    document.addEventListener('click', function() {
+      formMenu.classList.remove('show');
+      filterMenu.classList.remove('show');
+    });
+  }
+
+  function getCheckedMonths(menuId) {
+    const checked = [];
+    document.querySelectorAll('#' + menuId + ' input[type="checkbox"]:checked').forEach(function(cb) {
+      checked.push(cb.value);
+    });
+    return checked;
+  }
+
+  function updateFormMonthLabel() {
+    const selected = getCheckedMonths('formMonthMenu');
+    const label = document.getElementById('formMonthLabel');
+    if (selected.length === 0) {
+      label.textContent = 'Såtid / Månader...';
+    } else {
+      label.textContent = selected.join(', ');
+    }
+  }
+
+  function updateFilterMonths() {
+    selectedFilterMonths = getCheckedMonths('filterMonthMenu');
+    const label = document.getElementById('filterMonthLabel');
+    if (selectedFilterMonths.length === 0) {
+      label.textContent = '📅 Filtrera månader';
+    } else if (selectedFilterMonths.length <= 2) {
+      label.textContent = '📅 ' + selectedFilterMonths.join(', ');
+    } else {
+      label.textContent = '📅 ' + selectedFilterMonths.length + ' månader valda';
+    }
+    renderItems();
+  }
 
   document.getElementById('toggleFormBtn').addEventListener('click', function() {
     document.getElementById('addForm').classList.toggle('open');
@@ -146,11 +270,13 @@
     btn.disabled = true;
     btn.textContent = 'Sparar...';
 
+    const chosenMonths = getCheckedMonths('formMonthMenu').join(', ');
+
     const newItem = {
       typ: document.getElementById('inTyp').value,
       namn: document.getElementById('inNamn').value,
       kategori: document.getElementById('inKategori').value,
-      satid: document.getElementById('inSatid').value,
+      satid: chosenMonths,
       hojd: document.getElementById('inHojd').value,
       ar: document.getElementById('inAr').value,
       status: document.getElementById('inStatus').value,
@@ -178,6 +304,8 @@
 
       renderItems();
       document.getElementById('addForm').reset();
+      document.querySelectorAll('#formMonthMenu input[type="checkbox"]').forEach(function(cb) { cb.checked = false; });
+      updateFormMonthLabel();
       document.getElementById('addForm').classList.remove('open');
     } catch (err) {
       alert('Något gick fel när raden skulle sparas: ' + err.message);
@@ -246,7 +374,13 @@
       const typ = (item['Typ'] || '').toLowerCase();
       const matchesType = currentFilter === 'alla' || typ.includes(currentFilter);
       const matchesSearch = Object.values(item).join(' ').toLowerCase().includes(searchTerm);
-      return matchesType && matchesSearch;
+      
+      const satidText = (item['Såtid'] || '').toLowerCase();
+      const matchesMonth = selectedFilterMonths.length === 0 || selectedFilterMonths.some(function(m) {
+        return satidText.includes(m.toLowerCase());
+      });
+
+      return matchesType && matchesSearch && matchesMonth;
     });
 
     document.getElementById('stats').textContent = 'Visar ' + filtered.length + ' av ' + allItems.length + ' sorter';
@@ -285,6 +419,7 @@
     });
   });
 
+  initMonthDropdowns();
   loadData();
 </script>
 

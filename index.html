@@ -127,13 +127,10 @@
 
 <script>
   window.onerror = function(msg, url, line) {
-    document.getElementById('status-msg').textContent = 'Kodfel på rad ' + line + ': ' + msg + ' (Kontrollera att apostroferna runt dina länkar är kvar!)';
+    document.getElementById('status-msg').textContent = 'Kodfel på rad ' + line + ': ' + msg;
   };
 
-  // 1. KLISTRA IN DIN CSV-LÄNK MELLAN APOSTROFERNA NEDAN:
   const CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vRg4UL6EcIacbshNFWKqT_3xkKp_iOxL60JxKaWx_BkG7D7PkrvPI09La7VzYrBuh1Kx2pxTOQ4RmTs/pub?gid=0&single=true&output=csv';
-  
-  // 2. KLISTRA IN DIN APPS SCRIPT-LÄNK MELLAN APOSTROFERNA NEDAN:
   const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwSKT6GfHLV2LI4e_S-GU6uMoj1KB00HySkXsanaFs1muqYPbvyHPpMbnpx8DIKXiq8/exec';
 
   let allItems = [];
@@ -145,11 +142,6 @@
 
   document.getElementById('addForm').addEventListener('submit', async function(e) {
     e.preventDefault();
-    if (SCRIPT_URL.indexOf('KLISTRA_IN') !== -1) {
-      alert('Du måste först klistra in din Apps Script-länk i filen!');
-      return;
-    }
-
     const btn = document.getElementById('submitBtn');
     btn.disabled = true;
     btn.textContent = 'Sparar...';
@@ -196,42 +188,43 @@
   });
 
   function parseCSV(text) {
+    const lines = text.split(/\r?\n/);
     const rows = [];
-    let row = [], current = '', inQuotes = false;
-    for (let i = 0; i < text.length; i++) {
-      const char = text[i], nextChar = text[i + 1];
-      if (inQuotes) {
-        if (char === '"' && nextChar === '"') { current += '"'; i++; }
-        else if (char === '"') { inQuotes = false; }
-        else { current += char; }
-      } else {
-        if (char === '"') { inQuotes = true; }
-        else if (char === ',') { row.push(current.trim()); current = ''; }
-        else if (char === '
-' || (char === '
-' && nextChar === '
-')) {
-          row.push(current.trim()); rows.push(row); row = []; current = '';
-          if (char === '
-') i++;
-        } else { current += char; }
+    for (let i = 0; i < lines.length; i++) {
+      if (!lines[i].trim()) continue;
+      const row = [];
+      let current = '';
+      let inQuotes = false;
+      for (let j = 0; j < lines[i].length; j++) {
+        const char = lines[i][j];
+        if (char === '"') {
+          if (inQuotes && lines[i][j + 1] === '"') {
+            current += '"';
+            j++;
+          } else {
+            inQuotes = !inQuotes;
+          }
+        } else if (char === ',' && !inQuotes) {
+          row.push(current.trim());
+          current = '';
+        } else {
+          current += char;
+        }
       }
+      row.push(current.trim());
+      rows.push(row);
     }
-    if (current || row.length > 0) { row.push(current.trim()); rows.push(row); }
     const headers = rows[0] || [];
-    return rows.slice(1).filter(function(r) { return r.some(function(c) { return c !== ''; }); }).map(function(r) {
+    return rows.slice(1).map(function(r) {
       const obj = {};
-      headers.forEach(function(h, idx) { obj[h] = r[idx] || ''; });
+      headers.forEach(function(h, idx) {
+        obj[h.trim()] = r[idx] || '';
+      });
       return obj;
     });
   }
 
   async function loadData() {
-    if (CSV_URL.indexOf('KLISTRA_IN') !== -1) {
-      document.getElementById('status-msg').textContent = 'OBS: Du har inte klistrat in din CSV-länk i filen ännu.';
-      return;
-    }
-
     try {
       const response = await fetch(CSV_URL);
       if (!response.ok) throw new Error('Kunde inte läsa länken (status ' + response.status + ')');

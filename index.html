@@ -23,7 +23,30 @@
     
     header { text-align: center; margin-bottom: 24px; }
     h1 { color: var(--primary); margin: 0 0 8px 0; font-size: 1.8rem; }
-    .stats { color: var(--muted); font-size: 0.95rem; }
+    .stats { color: var(--muted); font-size: 0.95rem; margin-bottom: 12px; }
+
+    .add-toggle-btn {
+      background: var(--primary); color: white; border: none; padding: 10px 20px;
+      border-radius: 20px; font-size: 0.95rem; font-weight: 600; cursor: pointer;
+    }
+
+    .add-form {
+      display: none; background: var(--card-bg); padding: 20px; border-radius: 12px;
+      border: 1px solid var(--border); margin-bottom: 24px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+    }
+    .add-form.open { display: block; }
+    .form-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px;
+    }
+    .add-form input, .add-form select {
+      width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 0.95rem;
+    }
+    .submit-btn {
+      margin-top: 14px; width: 100%; padding: 12px; background: var(--primary);
+      color: white; border: none; border-radius: 8px; font-size: 1rem; font-weight: 600; cursor: pointer;
+    }
+    .submit-btn:disabled { background: #999; }
 
     .controls { display: flex; flex-direction: column; gap: 12px; margin-bottom: 24px; }
     input[type="search"] {
@@ -33,26 +56,19 @@
     input[type="search"]:focus { border-color: var(--primary); }
 
     .filters { display: flex; gap: 8px; flex-wrap: wrap; }
-    button {
+    .filters button {
       padding: 10px 18px; border: none; border-radius: 20px; font-size: 0.95rem;
       font-weight: 600; cursor: pointer; background: #e2e6dc; color: var(--text);
-      transition: 0.2s;
     }
-    button.active { background: var(--primary); color: white; }
+    .filters button.active { background: var(--primary); color: white; }
 
     .grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
-      gap: 16px;
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 16px;
     }
-
     .card {
       background: var(--card-bg); border-radius: 12px; padding: 18px;
       box-shadow: 0 2px 6px rgba(0,0,0,0.05); border: 1px solid var(--border);
       display: flex; flex-direction: column; justify-content: space-between;
-    }
-    .card img {
-      width: 100%; height: 160px; object-fit: cover; border-radius: 8px; margin-bottom: 12px;
     }
     .badge {
       display: inline-block; padding: 4px 10px; border-radius: 12px;
@@ -63,18 +79,11 @@
 
     .card h2 { margin: 0 0 6px 0; font-size: 1.25rem; }
     .category { color: var(--muted); font-size: 0.9rem; margin-bottom: 12px; font-weight: 500; }
-    
     .details { font-size: 0.9rem; line-height: 1.5; border-top: 1px solid var(--border); padding-top: 10px; }
     .details div { margin-bottom: 4px; }
     .label { font-weight: 600; color: #444; }
     .notes { margin-top: 10px; font-style: italic; color: var(--muted); font-size: 0.88rem; }
-    
-    .ext-link {
-      display: inline-block; margin-top: 12px; text-decoration: none;
-      color: var(--primary); font-weight: 600; font-size: 0.9rem;
-    }
-    .ext-link:hover { text-decoration: underline; }
-    #status-msg { text-align: center; padding: 40px; color: var(--muted); font-weight: 500; }
+    #status-msg { text-align: center; padding: 40px; color: var(--muted); }
   </style>
 </head>
 <body>
@@ -83,7 +92,25 @@
   <header>
     <h1>🌱 Mitt Frö- & Dahliaregister</h1>
     <div class="stats" id="stats">Laddar register...</div>
+    <button class="add-toggle-btn" id="toggleFormBtn">+ Lägg till ny sort</button>
   </header>
+
+  <form class="add-form" id="addForm">
+    <div class="form-grid">
+      <select id="inTyp" required>
+        <option value="Frö">Frö</option>
+        <option value="Dahlia">Dahlia</option>
+      </select>
+      <input type="text" id="inNamn" placeholder="Sortnamn (t.ex. Tomat 'Sungold')" required>
+      <input type="text" id="inKategori" placeholder="Kategori / Färg">
+      <input type="text" id="inSatid" placeholder="Såtid / Väckning">
+      <input type="text" id="inHojd" placeholder="Höjd och läge">
+      <input type="text" id="inAr" placeholder="År (t.ex. 2027)">
+      <input type="text" id="inStatus" placeholder="Status (t.ex. Kvar / 3 knölar)">
+      <input type="text" id="inAnteckningar" placeholder="Anteckningar">
+    </div>
+    <button type="submit" class="submit-btn" id="submitBtn">Spara i registret</button>
+  </form>
 
   <div class="controls">
     <input type="search" id="searchInput" placeholder="Sök på namn, kategori, såtid eller anteckning...">
@@ -99,59 +126,94 @@
 </div>
 
 <script>
-  // KLISTRA IN DIN CSV-LÄNK NEDAN:
-  const CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vRg4UL6EcIacbshNFWKqT_3xkKp_iOxL60JxKaWx_BkG7D7PkrvPI09La7VzYrBuh1Kx2pxTOQ4RmTs/pub?gid=0&single=true&output=csv';
+  // 1. KLISTRA IN DIN CSV-LÄNK HÄR:
+  const CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vRg4UL6EcIacbshNFWKqT_3xkKp_iOxL60JxKaWx_BkG7D7PkrvPI09La7VzYrBuh1Kx2pxTOQ4RmTs/pub?gid=0&single=true&output=csv
+';
+  
+  // 2. KLISTRA IN DIN APPS SCRIPT-LÄNK HÄR:
+  const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwSKT6GfHLV2LI4e_S-GU6uMoj1KB00HySkXsanaFs1muqYPbvyHPpMbnpx8DIKXiq8/exec';
 
   let allItems = [];
   let currentFilter = 'alla';
 
+  document.getElementById('toggleFormBtn').addEventListener('click', function() {
+    document.getElementById('addForm').classList.toggle('open');
+  });
+
+  document.getElementById('addForm').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    const btn = document.getElementById('submitBtn');
+    btn.disabled = true;
+    btn.textContent = 'Sparar...';
+
+    const newItem = {
+      typ: document.getElementById('inTyp').value,
+      namn: document.getElementById('inNamn').value,
+      kategori: document.getElementById('inKategori').value,
+      satid: document.getElementById('inSatid').value,
+      hojd: document.getElementById('inHojd').value,
+      ar: document.getElementById('inAr').value,
+      status: document.getElementById('inStatus').value,
+      anteckningar: document.getElementById('inAnteckningar').value
+    };
+
+    try {
+      await fetch(SCRIPT_URL, {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(newItem)
+      });
+
+      allItems.unshift({
+        'Typ': newItem.typ,
+        'Namn': newItem.namn,
+        'Kategori': newItem.kategori,
+        'Såtid': newItem.satid,
+        'Höjd och läge': newItem.hojd,
+        'År': newItem.ar,
+        'Status': newItem.status,
+        'Anteckningar': newItem.anteckningar
+      });
+
+      renderItems();
+      document.getElementById('addForm').reset();
+      document.getElementById('addForm').classList.remove('open');
+    } catch (err) {
+      alert('Något gick fel när raden skulle sparas.');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Spara i registret';
+    }
+  });
+
   function parseCSV(text) {
     const rows = [];
-    let row = [];
-    let current = '';
-    let inQuotes = false;
-
+    let row = [], current = '', inQuotes = false;
     for (let i = 0; i < text.length; i++) {
-      const char = text[i];
-      const nextChar = text[i + 1];
-
+      const char = text[i], nextChar = text[i + 1];
       if (inQuotes) {
-        if (char === '"' && nextChar === '"') {
-          current += '"';
-          i++;
-        } else if (char === '"') {
-          inQuotes = false;
-        } else {
-          current += char;
-        }
+        if (char === '"' && nextChar === '"') { current += '"'; i++; }
+        else if (char === '"') { inQuotes = false; }
+        else { current += char; }
       } else {
-        if (char === '"') {
-          inQuotes = true;
-        } else if (char === ',') {
-          row.push(current.trim());
-          current = '';
-        } else if (char === '\n' || (char === '\r' && nextChar === '\n')) {
-          row.push(current.trim());
-          rows.push(row);
-          row = [];
-          current = '';
-          if (char === '\r') i++;
-        } else {
-          current += char;
-        }
+        if (char === '"') { inQuotes = true; }
+        else if (char === ',') { row.push(current.trim()); current = ''; }
+        else if (char === '
+' || (char === '
+' && nextChar === '
+')) {
+          row.push(current.trim()); rows.push(row); row = []; current = '';
+          if (char === '
+') i++;
+        } else { current += char; }
       }
     }
-    if (current || row.length > 0) {
-      row.push(current.trim());
-      rows.push(row);
-    }
-
+    if (current || row.length > 0) { row.push(current.trim()); rows.push(row); }
     const headers = rows[0] || [];
-    return rows.slice(1).filter(r => r.some(cell => cell !== '')).map(r => {
+    return rows.slice(1).filter(function(r) { return r.some(function(c) { return c !== ''; }); }).map(function(r) {
       const obj = {};
-      headers.forEach((h, idx) => {
-        obj[h] = r[idx] || '';
-      });
+      headers.forEach(function(h, idx) { obj[h] = r[idx] || ''; });
       return obj;
     });
   }
@@ -159,14 +221,12 @@
   async function loadData() {
     try {
       const response = await fetch(CSV_URL);
-      if (!response.ok) throw new Error('Nätverksfel');
       const text = await response.text();
       allItems = parseCSV(text);
       document.getElementById('status-msg').style.display = 'none';
       renderItems();
     } catch (err) {
-      document.getElementById('status-msg').innerHTML = 
-        'Kunde inte hämta data.<br><br>1. Kontrollera att du klistrat in CSV-länken i koden.<br>2. Om du testar filen direkt från skrivbordet kan din webbläsare blockera hämtningen – ladda upp filen på GitHub Pages så fungerar det!';
+      document.getElementById('status-msg').textContent = 'Kunde inte hämta data.';
     }
   }
 
@@ -175,48 +235,43 @@
     const grid = document.getElementById('grid');
     grid.innerHTML = '';
 
-    const filtered = allItems.filter(item => {
+    const filtered = allItems.filter(function(item) {
       const typ = (item['Typ'] || '').toLowerCase();
       const matchesType = currentFilter === 'alla' || typ.includes(currentFilter);
-      const searchableText = Object.values(item).join(' ').toLowerCase();
-      const matchesSearch = searchableText.includes(searchTerm);
+      const matchesSearch = Object.values(item).join(' ').toLowerCase().includes(searchTerm);
       return matchesType && matchesSearch;
     });
 
-    document.getElementById('stats').textContent = `Visar ${filtered.length} av ${allItems.length} sorter`;
+    document.getElementById('stats').textContent = 'Visar ' + filtered.length + ' av ' + allItems.length + ' sorter';
 
-    filtered.forEach(item => {
+    filtered.forEach(function(item) {
       const typ = item['Typ'] || 'Övrigt';
       const isDahlia = typ.toLowerCase().includes('dahlia');
-      const badgeClass = isDahlia ? 'badge-dahlia' : 'badge-fro';
-
       const card = document.createElement('div');
       card.className = 'card';
-      card.innerHTML = `
-        <div>
-          ${item['Bild'] ? `<img src="${item['Bild']}" alt="${item['Namn'] || ''}">` : ''}
-          <span class="badge ${badgeClass}">${typ}</span>
-          <h2>${item['Namn'] || 'Namnlös sort'}</h2>
-          <div class="category">${item['Kategori'] || ''}</div>
-          <div class="details">
-            ${item['Såtid'] ? `<div><span class="label">Såtid:</span> ${item['Såtid']}</div>` : ''}
-            ${item['Höjd och läge'] ? `<div><span class="label">Höjd & läge:</span> ${item['Höjd och läge']}</div>` : ''}
-            ${item['År'] ? `<div><span class="label">År:</span> ${item['År']}</div>` : ''}
-            ${item['Status'] ? `<div><span class="label">Status:</span> ${item['Status']}</div>` : ''}
-          </div>
-          ${item['Anteckningar'] ? `<div class="notes">"${item['Anteckningar']}"</div>` : ''}
-        </div>
-        ${item['Länk'] ? `<a class="ext-link" href="${item['Länk']}" target="_blank" rel="noopener">Visa hos leverantör &rarr;</a>` : ''}
-      `;
+
+      let html = '<div>';
+      html += '<span class="badge ' + (isDahlia ? 'badge-dahlia' : 'badge-fro') + '">' + typ + '</span>';
+      html += '<h2>' + (item['Namn'] || 'Namnlös sort') + '</h2>';
+      html += '<div class="category">' + (item['Kategori'] || '') + '</div>';
+      html += '<div class="details">';
+      if (item['Såtid']) html += '<div><span class="label">Såtid:</span> ' + item['Såtid'] + '</div>';
+      if (item['Höjd och läge']) html += '<div><span class="label">Höjd & läge:</span> ' + item['Höjd och läge'] + '</div>';
+      if (item['År']) html += '<div><span class="label">År:</span> ' + item['År'] + '</div>';
+      if (item['Status']) html += '<div><span class="label">Status:</span> ' + item['Status'] + '</div>';
+      html += '</div>';
+      if (item['Anteckningar']) html += '<div class="notes">"' + item['Anteckningar'] + '"</div>';
+      html += '</div>';
+
+      card.innerHTML = html;
       grid.appendChild(card);
     });
   }
 
   document.getElementById('searchInput').addEventListener('input', renderItems);
-
-  document.querySelectorAll('.filters button').forEach(btn => {
-    btn.addEventListener('click', (e) => {
-      document.querySelectorAll('.filters button').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.filters button').forEach(function(btn) {
+    btn.addEventListener('click', function(e) {
+      document.querySelectorAll('.filters button').forEach(function(b) { b.classList.remove('active'); });
       e.target.classList.add('active');
       currentFilter = e.target.dataset.filter;
       renderItems();

@@ -83,7 +83,7 @@
     .details div { margin-bottom: 4px; }
     .label { font-weight: 600; color: #444; }
     .notes { margin-top: 10px; font-style: italic; color: var(--muted); font-size: 0.88rem; }
-    #status-msg { text-align: center; padding: 40px; color: var(--muted); }
+    #status-msg { text-align: center; padding: 20px; color: #b00020; font-weight: 500; }
   </style>
 </head>
 <body>
@@ -91,8 +91,8 @@
 <div class="container">
   <header>
     <h1>🌱 Mitt Frö- & Dahliaregister</h1>
-    <div class="stats" id="stats">Laddar register...</div>
-    <button class="add-toggle-btn" id="toggleFormBtn">+ Lägg till ny sort</button>
+    <div class="stats" id="stats">Redo</div>
+    <button type="button" class="add-toggle-btn" id="toggleFormBtn">+ Lägg till ny sort</button>
   </header>
 
   <form class="add-form" id="addForm">
@@ -115,9 +115,9 @@
   <div class="controls">
     <input type="search" id="searchInput" placeholder="Sök på namn, kategori, såtid eller anteckning...">
     <div class="filters">
-      <button class="active" data-filter="alla">Alla</button>
-      <button data-filter="frö">Fröer</button>
-      <button data-filter="dahlia">Dahlior</button>
+      <button type="button" class="active" data-filter="alla">Alla</button>
+      <button type="button" data-filter="frö">Fröer</button>
+      <button type="button" data-filter="dahlia">Dahlior</button>
     </div>
   </div>
 
@@ -126,10 +126,14 @@
 </div>
 
 <script>
-  // 1. KLISTRA IN DIN CSV-LÄNK HÄR:
+  window.onerror = function(msg, url, line) {
+    document.getElementById('status-msg').textContent = 'Kodfel på rad ' + line + ': ' + msg + ' (Kontrollera att apostroferna runt dina länkar är kvar!)';
+  };
+
+  // 1. KLISTRA IN DIN CSV-LÄNK MELLAN APOSTROFERNA NEDAN:
   const CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vRg4UL6EcIacbshNFWKqT_3xkKp_iOxL60JxKaWx_BkG7D7PkrvPI09La7VzYrBuh1Kx2pxTOQ4RmTs/pub?gid=0&single=true&output=csv';
   
-  // 2. KLISTRA IN DIN APPS SCRIPT-LÄNK HÄR:
+  // 2. KLISTRA IN DIN APPS SCRIPT-LÄNK MELLAN APOSTROFERNA NEDAN:
   const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwSKT6GfHLV2LI4e_S-GU6uMoj1KB00HySkXsanaFs1muqYPbvyHPpMbnpx8DIKXiq8/exec';
 
   let allItems = [];
@@ -141,6 +145,11 @@
 
   document.getElementById('addForm').addEventListener('submit', async function(e) {
     e.preventDefault();
+    if (SCRIPT_URL.indexOf('KLISTRA_IN') !== -1) {
+      alert('Du måste först klistra in din Apps Script-länk i filen!');
+      return;
+    }
+
     const btn = document.getElementById('submitBtn');
     btn.disabled = true;
     btn.textContent = 'Sparar...';
@@ -179,7 +188,7 @@
       document.getElementById('addForm').reset();
       document.getElementById('addForm').classList.remove('open');
     } catch (err) {
-      alert('Något gick fel när raden skulle sparas.');
+      alert('Något gick fel när raden skulle sparas: ' + err.message);
     } finally {
       btn.disabled = false;
       btn.textContent = 'Spara i registret';
@@ -218,14 +227,20 @@
   }
 
   async function loadData() {
+    if (CSV_URL.indexOf('KLISTRA_IN') !== -1) {
+      document.getElementById('status-msg').textContent = 'OBS: Du har inte klistrat in din CSV-länk i filen ännu.';
+      return;
+    }
+
     try {
       const response = await fetch(CSV_URL);
+      if (!response.ok) throw new Error('Kunde inte läsa länken (status ' + response.status + ')');
       const text = await response.text();
       allItems = parseCSV(text);
       document.getElementById('status-msg').style.display = 'none';
       renderItems();
     } catch (err) {
-      document.getElementById('status-msg').textContent = 'Kunde inte hämta data.';
+      document.getElementById('status-msg').textContent = 'Fel vid hämtning: ' + err.message;
     }
   }
 
